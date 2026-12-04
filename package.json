@@ -1,0 +1,33 @@
+{
+  "name": "itsconvert",
+  "version": "1.0.1",
+  "description": "Translate automation scripts from 4 source languages to 26 targets and package with 10 adapters",
+  "license": "MIT",
+  "author": "Bear Carrington <ITSolutions_MGNT@proton.me>",
+  "homepage": "https://github.com/v1ral-ITS/ITS-Convert#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/v1ral-ITS/ITS-Convert.git"
+  },
+  "bugs": "https://github.com/v1ral-ITS/ITS-Convert/issues",
+  "bin": {
+    "itsconvert": "bin/itsconvert.js"
+  },
+  "files": [
+    "bin/",
+    "itsconvert/**/*.py",
+    "examples/hello.py",
+    "examples/artifacts/",
+    "scripts/validate-npm-package.js",
+    "README.md",
+    "LICENSE",
+    "pyproject.toml"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "prepack": "node scripts/validate-npm-package.js"
+  },
+  "keywords": ["translator", "code-generator", "python", "bash", "powershell", "cross-language"]
+}

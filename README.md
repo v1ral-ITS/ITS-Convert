@@ -1,262 +1,359 @@
 <div align="center">
 
-# ITS-Convert
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:6366f1,100:a855f7&height=180&section=header&text=ITS-Convert&fontSize=52&fontColor=ffffff&fontAlignY=35&desc=ImPerial%20TeK.%20Solutions%20%7C%20Translate.%20Build.%20Package.&descAlignY=58&descSize=16" width="100%" alt="ITS-Convert — ImPerial TeK. Solutions" />
 
-**Translate automation scripts across 25 languages.**
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-6366f1?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-a855f7?style=for-the-badge)](LICENSE)
+[![Tests](https://img.shields.io/github/actions/workflow/status/v1ral-ITS/ITS-Convert/test.yaml?style=for-the-badge&label=tests&logo=githubactions&logoColor=white)](https://github.com/v1ral-ITS/ITS-Convert/actions/workflows/test.yaml)
+[![Source languages](https://img.shields.io/badge/source%20languages-4-3b82f6?style=for-the-badge)](#supported-languages)
+[![Target languages](https://img.shields.io/badge/target%20languages-26-f59e0b?style=for-the-badge)](#supported-languages)
+[![Packaging adapters](https://img.shields.io/badge/packaging%20adapters-10-22c55e?style=for-the-badge)](#packagers)
 
-Parse once. Emit anywhere.
+**Write automation once. Inspect its structure. Generate another language. Package for your platform.**
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-56%20passing-brightgreen.svg)](tests/)
+Built by **Bear Carrington · ImPerial TeK. Solutions**
+
+[GitHub](https://github.com/v1ral-ITS) · [CodePolisher CLI](https://github.com/v1ral-ITS/codepolisher-cli) · [Issues](https://github.com/v1ral-ITS/ITS-Convert/issues)
+
+<img src="https://i.ibb.co/TqtRRLxW/ITSolutions-LOGO.jpg" alt="ITSolutions company logo" width="180" />
 
 </div>
 
 ---
 
-ITS-Convert is a cross-language script translator built on an Intermediate Representation (IR). Feed it a Python script (or Bash, PowerShell, CMD) and it emits idiomatic code in **25 target languages** -- from JavaScript to Rust, Go to Scala, Lua to Zig.
+## What ITS-Convert does
 
-## How it works
+ITS-Convert is a Python CLI and library for **structured automation-script translation and packaging**. It parses supported source scripts into a typed, language-neutral intermediate representation (IR), then generates source in a selected target language. A separate build step invokes a packaging tool or creates a launcher.
 
-```
-  Source Script          IR (26+ node types)          Target Script
- ┌────────────┐       ┌──────────────────┐        ┌──────────────┐
- │  demo.py   │──────▶│  Assign          │───────▶│  demo.go     │
- │  demo.sh   │──────▶│  Print           │───────▶│  demo.rs     │
- │  demo.ps1  │──────▶│  If / For / While│───────▶│  demo.js     │
- │  demo.cmd  │──────▶│  FunctionDef     │───────▶│  demo.rb     │
- └────────────┘       │  TryCatch        │        └──────────────┘
-                      │  EnvVar / Argv   │
-                      │  FileIO / ListOp │
-                      │  DictOp / Assert │
-                      │  ...             │
-                      └──────────────────┘
+It includes **4 source parsers, 26 target emitters, 10 registered packaging adapters, IR inspection, and multi-target batch generation**. The translation engine runs locally and does not require an AI model, API key, or hosted service.
+
+```text
+ Python ──────┐
+ Bash ────────┤       Typed IR          26 target emitters
+ PowerShell ──┼──────► inspect ────────► generated source
+ CMD / BAT ───┘       analyze                 │
+                                             ▼
+ Native or generated script ─────────► packaging adapter
+                                             │
+                          .exe / native binary / .app / AppImage / launcher
 ```
 
-Every source file is parsed into a language-agnostic IR, then an emitter walks the IR and produces target-language code with idiomatic syntax -- `console.log()` for JS, `println!()` for Rust, `fmt.Println()` for Go, `cat()` for R, etc.
+**Translation coverage varies by construct and target.** The language count describes registered emitters, not complete compatibility with every language or arbitrary application. Native packaging depends on installed tools and the host OS. See [limitations](#translation-boundaries) and the [validation record](#validation).
+
+## Contents
+
+- [Capabilities](#capabilities)
+- [Supported languages](#supported-languages)
+- [Install](#install)
+- [Usage](#usage)
+- [Packagers](#packagers)
+- [Configuration](#configuration)
+- [Translation boundaries](#translation-boundaries)
+- [Python API](#python-api)
+- [CodePolisher integration](#codepolisher-integration)
+- [Architecture](#architecture)
+- [Development and CI](#development-and-ci)
+- [Validation](#validation)
+- [License](#license)
+
+## Capabilities
+
+| Capability | What is implemented |
+|---|---|
+| Source parsing | Python AST parsing plus Bash, PowerShell, and CMD/BAT parsers |
+| Typed IR | Pydantic models for values, statements, control flow, functions, and automation operations |
+| Inspection | Human-readable summary and JSON representation through `inspect` |
+| Translation | Generate one selected target with `translate` |
+| Batch generation | Parse once and emit several targets with repeated `--to` flags |
+| Output protection | Keep the source intact; refuse existing output unless `--force` is supplied |
+| Strict checking | Reject parser warnings and detected unsupported/raw output markers with `--strict` |
+| Builder discovery | List registered adapters with `builders` |
+| Executable packaging | Invoke a separately installed packager on native or generated source |
+| Launcher packaging | Copy the script and generate a launcher; an interpreter is still required |
+| Configurable operation | CLI arguments, environment overrides, and prompts for missing target/builder selections |
+| Optional code review | A separate Python wrapper around the company's CodePolisher CLI |
+
+The IR represents assignments, augmented and tuple assignments, printing, input, commands, exit codes, comparisons, conditionals, loops, function definitions and returns, imports, string operations, file operations, environment variables, arguments, exceptions, lists, dictionaries, assertions, and raw blocks. **Representation in the IR does not mean every parser recognizes every operation or every emitter implements it.**
 
 ## Supported languages
 
-### Parsers (source languages)
+### Source languages
 
-| Language | Extension | Parser |
-|----------|-----------|--------|
-| Python   | `.py`     | Full AST parser via `ast` module |
-| Bash     | `.sh`     | Heuristic line-based parser |
-| PowerShell | `.ps1` | Heuristic line-based parser |
-| CMD / Batch | `.cmd`, `.bat` | Heuristic line-based parser |
+| Language | ID | Recognized source extensions |
+|---|---|---|
+| Python | `py` | `.py` |
+| Bash | `sh` | `.sh`, `.bash` |
+| PowerShell | `ps1` | `.ps1` |
+| Windows command scripts | `cmd` | `.cmd`, `.bat` |
 
-### Emitters (target languages)
+### Target languages
 
-| | | | | |
-|---|---|---|---|---|
-| **Python** | **Bash** | **PowerShell** | **CMD** | **JavaScript** |
-| **TypeScript** | **Ruby** | **Perl** | **Lua** | **PHP** |
-| **Go** | **Rust** | **Java** | **C** | **C++** |
-| **C#** | **Swift** | **Kotlin** | **Dart** | **R** |
-| **Scala** | **Nim** | **Zig** | **V** | |
+| Language | ID | Default extension | Language | ID | Default extension |
+|---|---|---|---|---|---|
+| Python | `py` | `.py` | Bash | `sh` | `.sh` |
+| PowerShell | `ps1` | `.ps1` | CMD | `cmd` | `.cmd` |
+| JavaScript | `js` | `.js` | TypeScript | `ts` | `.ts` |
+| Ruby | `rb` | `.rb` | Perl | `pl` | `.pl` |
+| Lua | `lua` | `.lua` | PHP | `php` | `.php` |
+| Go | `go` | `.go` | Rust | `rs` | `.rs` |
+| Java | `java` | `.java` | C | `c` | `.c` |
+| C++ | `cpp` | `.cpp` | C# | `cs` | `.cs` |
+| Swift | `swift` | `.swift` | Kotlin | `kt` | `.kt` |
+| Dart | `dart` | `.dart` | R | `r` | `.R` |
+| Scala | `scala` | `.scala` | Nim | `nim` | `.nim` |
+| Zig | `zig` | `.zig` | V | `v` | `.v` |
+| Julia | `jl` | `.jl` | Elixir | `ex` | `.exs` |
 
-Each emitter handles: variables, print, input, if/elif/else, for/for-range/while, break/continue, functions, return, environment variables, CLI arguments, try/catch, lists, dicts, asserts, and file I/O (where the target language supports it).
+Julia and Elixir currently implement a smaller subset than the main emitters. Inspect their generated output for unsupported-node comments. Extensions recognized by the utility layer do not imply that a source parser exists for that language: Go-to-Python, for example, is not currently implemented.
 
 ## Install
 
-### From PyPI (when published)
+Requires **Python 3.11+**. Node.js is only needed for the optional npm launcher or JavaScript execution tests.
 
 ```bash
-pip install itsconvert
-```
-
-### From source
-
-```bash
-git clone https://github.com/v1ral-its/ITS-Convert.git
+git clone https://github.com/v1ral-ITS/ITS-Convert.git
 cd ITS-Convert
-pip install -e .
+python -m venv .venv
 ```
 
-### Requirements
+Activate the environment:
 
-- Python 3.11+
-- Dependencies (auto-installed): `pydantic`, `rich`, `typer`
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+```
+
+```bash
+# Linux, WSL, or macOS
+source .venv/bin/activate
+```
+
+```bash
+python -m pip install -e .
+itsconvert --help
+itsconvert languages
+itsconvert builders
+```
+
+Core dependencies are Pydantic, Rich, and Typer. Packaging engines are optional dependencies installed separately into the same Python environment, for example:
+
+```bash
+python -m pip install pyinstaller
+```
+
+### Optional npm launcher
+
+The npm package is a Node launcher for the Python implementation; it does not replace Python or install Python dependencies automatically. From this checkout, after installing the Python project:
+
+```bash
+npm link
+itsconvert --help
+```
+
+Set `ITSCONVERT_PYTHON` to the environment's Python executable when using the npm launcher. Do not assume a registry release includes the latest GitHub changes; source installation is the reproducible path for this revision.
 
 ## Usage
 
-### List available languages
-
-```bash
-itsconvert languages
-```
-
-### Inspect a script's IR
+### Inspect a script
 
 ```bash
 itsconvert inspect examples/demo.py
 ```
 
-### Translate to any target language
+Displays its IR summary and serialized JSON, including parser warnings.
+
+### Translate one target
 
 ```bash
-itsconvert translate examples/demo.py --to go
-itsconvert translate examples/demo.py --to rust
-itsconvert translate examples/demo.py --to js
-itsconvert translate examples/demo.py --to ruby -o build/demo.rb
+itsconvert translate examples/demo.py --to js --output build/demo.js
+itsconvert translate examples/demo.sh --to py --output build/from_bash.py
 ```
 
-### Package as executable
+Omit `--to` in an interactive terminal to be prompted, or set `ITSCONVERT_TARGET`. Use the short language IDs from `languages`.
+
+Without `--output`, the target extension determines the destination next to the source. Same-language translation uses a `.converted` name, such as `demo.converted.py`. An explicit output equal to the source is always rejected. Use `--force` to replace another existing destination deliberately.
 
 ```bash
-itsconvert build build/demo.py --builder pyinstaller
-itsconvert build build/demo.sh --builder shc
-itsconvert build build/demo.ps1 --builder wrapper
+itsconvert translate examples/demo.py --to js --output build/demo.js --force
+itsconvert translate examples/demo.py --to js --output build/demo.js --strict --force
 ```
 
-## Examples
+Strict mode catches known warning markers; it does not compile the output or prove behavioral equivalence.
 
-Translate the bundled demo script into every language:
+### Generate several targets
 
 ```bash
-for lang in py sh ps1 cmd js ts rb pl lua php go rs java c cpp cs swift kt dart r scala nim zig v; do
-  itsconvert translate examples/demo.py --to "$lang"
-done
+itsconvert batch examples/demo.py --to py --to js --to go --to rs --output-dir build/translated
 ```
 
-### Quick output comparison
+Repeated targets are deduplicated. Unknown targets are rejected before parsing. All selected outputs are rendered and checked for collisions before files are written. Add `--strict` or `--force` as needed.
 
-**Python (source):**
+### Build a Windows executable
+
+Run this on Windows with PyInstaller installed in the active environment:
+
+```powershell
+itsconvert build examples/hello.py --builder pyinstaller --output-dir dist
+.\dist\hello.exe
+```
+
+### Translate, review, then build
+
+```bash
+itsconvert translate examples/demo.sh --to py --output build/demo.py
+# Review and test build/demo.py before packaging it.
+itsconvert build build/demo.py --builder pyinstaller --output-dir dist
+```
+
+### Create a launcher bundle
+
+```bash
+itsconvert build examples/hello.py --builder wrapper --output-dir dist/hello
+```
+
+The directory includes the source script and a launcher. Python launchers use `.cmd` on Windows and `.sh` on Unix; PowerShell uses `.cmd`; Bash uses `.sh`. This is a convenient launch bundle, not a standalone executable or source-code protection mechanism.
+
+### Build an AppImage
+
+On Linux/WSL with the required AppImage tool installed:
+
+```bash
+itsconvert build examples/hello.py --builder appimage --use-linuxdeploy --output-dir dist
+# Alternative backend:
+itsconvert build examples/hello.py --builder appimage --use-appimagetool --output-dir dist
+```
+
+The linuxdeploy Python path requires its Python plugin. The appimagetool Python path invokes host `python3`; it does not bundle Python. The adapter currently targets x86_64 and keeps a separate staging directory for each build. The appimagetool backend was built and executed successfully in Ubuntu WSL during this audit. The linuxdeploy/plugin route still needs end-to-end validation.
+
+## Packagers
+
+Ten adapters are registered in one canonical registry. **Registered** means selectable through the CLI, not certified on every supported platform.
+
+| Builder ID | Input | Host / requirements | Output and validation status |
+|---|---|---|---|
+| `pyinstaller` | Python | Target OS; `pip install pyinstaller` | One-file native executable; Windows build/run smoke tested |
+| `nuitka` | Python | Target OS; Nuitka and compatible compiler | One-file native executable; command/output regression checked, full compilation not validated in this audit |
+| `wrapper` | Python, Bash, PowerShell | Matching interpreter on the destination | Copied source plus launcher; bundle regression tested |
+| `ps2exe` | PowerShell | Windows PowerShell and ps2exe module | `.exe`; target-host validation pending |
+| `shc` | Bash | Unix host, shc and compiler | Native shell-script wrapper; target-host validation pending |
+| `appimage` | Python or executable | Linux x86_64; linuxdeploy + plugin or appimagetool | `.AppImage`; staging regression tested; appimagetool demo built and run in Ubuntu WSL; linuxdeploy validation pending |
+| `cx_freeze` | Python | Target OS; cx_Freeze | Executable directory; target-host validation pending |
+| `py2exe` | Python | Windows; py2exe | Console executable directory; target-host validation pending |
+| `py2app` | Python | macOS; py2app | `.app` bundle; target-host validation pending |
+| `briefcase` | Python | Briefcase and platform dependencies | Native app project/package; experimental, target-host validation pending |
+
+Build on the intended target OS. Installing this tool in WSL does not make Windows `.exe` cross-compilation automatic. Likewise, a wrapper does not bundle third-party dependencies. Native binaries generated from Go/Rust/C/etc. must be compiled with those languages' own toolchains; the CLI does not currently expose Go or Rust compiler builders.
+
+## Configuration
+
+| Setting | Purpose |
+|---|---|
+| `--to` / `ITSCONVERT_TARGET` | Translation target; prompts if neither is supplied |
+| `--builder` / `ITSCONVERT_BUILDER` | Build adapter; prompts if neither is supplied |
+| Build `--output-dir` / `ITSCONVERT_OUTPUT_DIR` | Artifact directory; defaults to `dist` |
+| Translate `--output` / `-o` | Explicit translated output path |
+| Batch `--output-dir` / `-d` | Batch destination; defaults to `build` |
+| `--force` | Allow replacing existing translated outputs, never the source |
+| `--strict` | Reject detected translation warnings before writing |
+| `--use-linuxdeploy` / `--use-appimagetool` | Select AppImage backend |
+| `ITSCONVERT_PYTHON` | Python executable used by the npm launcher |
+| `ITSCONVERT_WRAPPER_PYTHON` | Interpreter command/path embedded in generated Python launchers |
+| `AUDIT_NODE` | Optional Node executable override for JavaScript regression tests |
+
+Explicit flags take precedence over their environment settings. Supply target/builder flags in unattended jobs to avoid prompts. Core translation does not read or require secrets.
+
+## Translation boundaries
+
+The engine is designed around automation constructs. It is not a general-purpose application transpiler, dependency migrator, or compatibility layer for arbitrary Python libraries.
+
+- Python class definitions, framework behavior, async semantics, advanced expressions, and target-specific APIs are not fully translated.
+- Membership comparisons (`in`, `not in`) are explicitly rejected rather than silently converted to equality. Multiple exception handlers and `try/else` are also rejected by the current Python parser.
+- Exception representation is simplified. Typed exception matching, library imports, argument conventions, file behavior, and data types can differ between languages.
+- Unsupported nodes may become comments/raw markers. Parser warnings are shown by the CLI; use `--strict` to reject detected cases. Detection is conservative and does not catch every semantic mismatch.
+- Basic control-flow generation does not establish full target-language correctness. Compiled targets need their own compiler checks; generated Java, for example, may require a filename matching its class.
+- GUI applications, assets, dynamically loaded modules, and extra data files can require manual packager configuration. The current build command does not expose every backend-specific option.
+
+Inspect generated source and execute representative tests before distributing it. Packaging a native script directly avoids translation changes when another language is unnecessary.
+
+## Python API
+
 ```python
-name = "World"
-print(f"Hello, {name}!")
+from pathlib import Path
+from itsconvert.translators import get_parser, get_emitter
+from itsconvert.packagers import available_packagers, get_packager
+
+ir = get_parser("py").parse('name = "ITS"\nprint(name)\n')
+javascript = get_emitter("js").emit(ir)
+print(ir.model_dump_json(indent=2))
+print(javascript)
+print(available_packagers())
+
+# With a matching packaging engine installed:
+# artifact = get_packager("pyinstaller").build(Path("tool.py"), Path("dist"))
 ```
 
-**Go:**
-```go
-package main
+The canonical registries are `itsconvert.translators` and `itsconvert.packagers`. Older parser/emitter modules remain in the tree for compatibility; their presence does not add CLI language support.
 
-import "fmt"
+## CodePolisher integration
 
-func main() {
-    name := "World"
-    fmt.Println("Hello, " + name + "!")
-}
+[CodePolisher CLI](https://github.com/v1ral-ITS/codepolisher-cli) is a separate ImPerial TeK. Solutions project. Configure its provider/model in CodePolisher, then review generated source explicitly:
+
+```bash
+codepolisher review build/demo.py --output json
 ```
 
-**Rust:**
-```rust
-fn main() {
-    let mut name = String::from("World");
-    println!("Hello, {}!", name.clone());
-}
-```
-
-**Ruby:**
-```ruby
-name = "World"
-puts "Hello, #{name}!"
-```
-
-**Lua:**
-```lua
-local name = "World"
-print("Hello, " .. tostring(name) .. "!")
-```
+`itsconvert.code_review.CodeReviewer` offers a Python subprocess wrapper with batch review and save-as helpers. It requires `codepolisher` on PATH. Review is optional and is not automatically invoked by `translate` or `build`. AI review does not replace execution tests.
 
 ## Architecture
 
-```
+```text
 itsconvert/
-├── ir.py                  # 26+ IR node types (Pydantic models)
-├── cli.py                 # Typer CLI (inspect, translate, languages, build)
-├── analyzer.py            # IR summary/stats
-├── errors.py              # Custom exceptions
-├── utils.py               # File I/O, language inference (30+ extensions)
-├── translators/
-│   ├── __init__.py        # Registry (get_parser / get_emitter / available_*)
-│   ├── py_parser.py       # Full Python AST parser
-│   ├── sh_parser.py       # Bash heuristic parser
-│   ├── ps1_parser.py      # PowerShell heuristic parser
-│   ├── cmd_parser.py      # CMD heuristic parser
-│   ├── py_emitter.py      # Python emitter (round-trip)
-│   ├── sh_emitter.py      # Bash emitter
-│   ├── ps1_emitter.py     # PowerShell emitter
-│   ├── cmd_emitter.py     # CMD/batch emitter
-│   ├── js_emitter.py      # JavaScript emitter
-│   ├── ts_emitter.py      # TypeScript emitter
-│   ├── rb_emitter.py      # Ruby emitter
-│   ├── pl_emitter.py      # Perl emitter
-│   ├── lua_emitter.py     # Lua emitter
-│   ├── php_emitter.py     # PHP emitter
-│   ├── go_emitter.py      # Go emitter (package main + auto-imports)
-│   ├── rs_emitter.py      # Rust emitter (fn main + Vec/HashMap)
-│   ├── java_emitter.py    # Java emitter (public class Main)
-│   ├── c_emitter.py       # C emitter (#include + printf)
-│   ├── cpp_emitter.py     # C++ emitter (iostream + auto)
-│   ├── cs_emitter.py      # C# emitter (var + Dictionary)
-│   ├── swift_emitter.py   # Swift emitter (import Foundation)
-│   ├── kt_emitter.py      # Kotlin emitter (fun main)
-│   ├── dart_emitter.py    # Dart emitter (dart:io)
-│   ├── r_emitter.py       # R emitter (cat + <-)
-│   ├── scala_emitter.py   # Scala emitter (object Main)
-│   ├── nim_emitter.py     # Nim emitter (echo + for..in)
-│   ├── zig_emitter.py     # Zig emitter (@import + pub fn main)
-│   └── v_emitter.py       # V emitter (module main + <<)
-├── packagers/
-│   └── __init__.py        # PyInstaller, Nuitka, ps2exe, shc, wrapper
-examples/
-├── demo.py                # Full demo (imports, f-strings, try/catch, env)
-├── demo.sh                # Bash demo
-└── demo.ps1               # PowerShell demo
-tests/
-└── test_convert.py        # 56 tests (parsers, emitters, round-trip, utils)
+  cli.py             Typer commands and output checks
+  ir.py              Typed intermediate representation
+  analyzer.py        IR summaries
+  utils.py           UTF-8 files and extension inference
+  translators/       Source parsers, target emitters, registry
+  packagers/         Canonical builder registry and adapters
+  code_review.py     Optional CodePolisher subprocess integration
+bin/itsconvert.js    npm-to-Python launcher
+examples/           Public example scripts
+tests/              Unit, CLI, and behavioral regression tests
+.github/workflows/  Test and packaging jobs
 ```
 
-## IR node types
+The public `hello.py` example provides a neutral packaging smoke test. A ready-built [demo AppImage, checksum, and provenance](examples/artifacts/README.md) are committed under `examples/artifacts/` and included in the npm tarball and Python distributions. Python wheels install that data under `share/itsconvert/examples/artifacts` in the environment prefix. The demo requires x86_64 Linux and host `python3`; it is never executed during installation.
 
-| Category | Nodes |
-|----------|-------|
-| **Control flow** | `If`, `ElifBranch`, `For`, `ForRange`, `ForEnumerate`, `ForKeys`, `While`, `Break`, `Continue`, `Pass` |
-| **Functions** | `FunctionDef` (params, defaults, type hints, varargs), `Return` |
-| **Error handling** | `TryCatch`, `Raise`, `Assert` |
-| **I/O** | `Print`, `Input`, `FileIONode` (read/write/append/exists/delete/mkdir), `Command` |
-| **Data structures** | `ListOp` (create/append/pop/sort/join/contains/len), `DictOp` (create/get/set/keys/values/contains) |
-| **Variables** | `Assign`, `MultiAssign`, `AugAssign`, `EnvVar`, `Argv` |
-| **Strings** | `StringOpNode` (upper/lower/strip/replace/split/join/len/contains/startswith/endswith) |
-| **Expressions** | `BinaryOp`, `UnaryOp`, f-strings, `Subscript`, `Attr`, `Call` |
-| **Other** | `Comment`, `Import`, `RawBlock`, `Exit` |
-
-## Design principles
-
-- **Safe by default.** When the parser cannot prove a safe translation, it emits a comment or raises an error instead of guessing.
-- **IR-first.** Every translation goes through the IR, making it easy to add new languages without touching existing code.
-- **Idiomatic output.** Emitters produce language-native syntax (`Write-Host` for PowerShell, `puts` for Ruby, `echo` for Nim) rather than transliterating Python.
-- **Extensible.** Add a new language by creating one file (`xxx_emitter.py`) and registering it in `__init__.py`.
-
-## Development
+## Development and CI
 
 ```bash
-# Clone and install with dev dependencies
-git clone https://github.com/v1ral-its/ITS-Convert.git
-cd ITS-Convert
-pip install -e ".[dev]"
-
-# Run tests
-pytest tests/ -v
-
-# Add a new emitter
-# 1. Create itsconvert/translators/xxx_emitter.py
-# 2. Add the language code to the Language type in ir.py
-# 3. Register in itsconvert/translators/__init__.py _EMITTERS dict
-# 4. Add file extension to utils.py mapping
-# 5. Add tests in tests/test_convert.py
+python -m pip install -e ".[dev]"
+python -m compileall -q itsconvert
+python -m pytest
+python -m pytest --cov=itsconvert --cov-report=term-missing
 ```
+
+Node.js enables the JavaScript execution regressions. Without Node, those tests skip; CI installs Node explicitly. Tests include Python behavioral comparisons, JavaScript execution, CLI output protection, builder discovery, wrapper bundling, Nuitka argument validation, and AppImage entrypoint staging.
+
+The test workflow checks multiple Python versions on Windows and Linux. Packaging workflows exercise selected backends on compatible hosts; a workflow definition alone is not evidence of a successful release. The Dockerfile provides a Debian-based translation runtime; build it with `docker build -t itsconvert .` and run `docker run --rm itsconvert languages`. Docker was not available for local validation and is not a CLI packaging adapter. The Makefile provides configurable developer helpers for Unix/Git Bash; it builds on the current host rather than cross-compiling for all platforms.
+
+## Validation
+
+The October 2026 audit found a malformed CLI file, disconnected packager registries, silent Python logic changes, invalid JavaScript, and broken wrapper/build paths. This revision repairs those confirmed defects and adds behavioral regressions.
+
+The pre-repair full suite failed during collection; 56 tests passed only when the CLI-dependent module was excluded. After repair, the full suite is run with the added regressions. CI badges above report live workflow status rather than a hardcoded passing-test claim.
+
+Local validation: **86 tests passed on Windows (Python 3.11 and 3.13)**; **86 tests passed in WSL (Python 3.14, Node 24)**. The Windows PyInstaller executable and Linux appimagetool AppImage both ran and printed the expected message. macOS packaging, linuxdeploy/plugin bundling, Nuitka compilation, and all 26 target compilers are **not** certified by this audit. The adapter table deliberately distinguishes implementation from end-to-end validation.
 
 ## License
 
-[MIT](LICENSE) -- use it however you want.
-
----
+MIT — see [LICENSE](LICENSE).
 
 <div align="center">
 
-*If ITS-Convert saved you time, consider giving it a star ⭐*
+**ImPerial TeK. Solutions · Tools that keep your workflow under your control.**
+
+[Explore our GitHub](https://github.com/v1ral-ITS) · [CodePolisher CLI](https://github.com/v1ral-ITS/codepolisher-cli)
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:6366f1,100:a855f7&height=100&section=footer" width="100%" alt="ImPerial TeK. Solutions footer" />
 
 </div>
